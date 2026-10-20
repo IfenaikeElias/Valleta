@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"fmt"
@@ -9,9 +9,9 @@ import (
 )
 
 
-func (s *Server) route(conn net.Conn, req *HTTP_Request) {
+func (s *Server) Route(conn net.Conn, req *HTTP_Request) {
     // fast path: root
-    if req.url_path == "/" {
+    if req.URLPath == "/" {
         if h, ok := s.Router["/"]; ok {
             h.Respond(conn, req, s)
             return
@@ -19,7 +19,7 @@ func (s *Server) route(conn net.Conn, req *HTTP_Request) {
     }
 
     // peel first segment without allocating a slice for every component
-    trimmed := strings.TrimPrefix(req.url_path, "/")
+    trimmed := strings.TrimPrefix(req.URLPath, "/")
     end := strings.IndexByte(trimmed, '/')
     if end == -1 {
         end = len(trimmed)
@@ -45,8 +45,8 @@ func (s *Server) route(conn net.Conn, req *HTTP_Request) {
         not_found_page = data
     })
 
-    body, encoding := compress_if_allowed(req, not_found_page)
-    s.SendResponse("404 Not Found", conn, body, default_connection(req), "text/html", encoding)
+    body, encoding := CompressIfAllowed(req, not_found_page)
+    s.SendResponse("404 Not Found", conn, body, DefaultConnection(req), "text/html", encoding)
 }
 
 var (

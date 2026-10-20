@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"net"
@@ -11,7 +11,7 @@ import (
 // implement different route handlers
 
 // Processing response
-func buildResponseheader(statusLine, connectionType, contentType, contentEncoding string, bodyLen int) []byte {
+func BuildResponseHeader(statusLine, connectionType, contentType, contentEncoding string, bodyLen int) []byte {
     var b strings.Builder
     b.Grow(256)
 
@@ -46,7 +46,7 @@ func buildResponseheader(statusLine, connectionType, contentType, contentEncodin
     b.WriteString("\r\n")
 
     b.WriteString("Server: ")
-    b.WriteString(name)
+    b.WriteString(ServerName)
     b.WriteString("\r\n\r\n")
 
     return []byte(b.String())
@@ -75,7 +75,7 @@ func (s *Server) SendResponse(statusCode string, conn net.Conn, body string, hea
     }
 
     bodyBytes := []byte(body)
-    headerBytes := buildResponseheader("HTTP/1.1 "+statusCode, connectionType, contentType, contentEncoding, len(bodyBytes))
+    headerBytes := BuildResponseHeader("HTTP/1.1 "+statusCode, connectionType, contentType, contentEncoding, len(bodyBytes))
 
     conn.Write(append(headerBytes, bodyBytes...))
 

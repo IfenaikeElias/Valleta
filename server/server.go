@@ -1,14 +1,15 @@
-package main
+package server
 
 
 import (
 	"fmt"
 	"net"
 	"os"
+	"strings"
 )
 
 const CRLF = "\r\n"
-const name = "myGoHTTP/1.0"
+const ServerName = "myGoHTTP/1.0"
 
 
 type Server struct {
@@ -37,3 +38,21 @@ func (s *Server) CloseConn() {
     }
 }
 
+// HandleConn serves requests on c until the client stops asking for keep-alive.
+func (s *Server) HandleConn(c net.Conn) {
+    for {
+        req, err := ParseRequest(c)
+        if err != nil {
+            // client closed connection or parse error
+            return
+        }
+
+        s.Route(c, req)
+
+        // close if either side does not want keep-alive
+        connHeader := strings.ToLower(req.HeaderMap["connection"])
+        if connHeader != "keep-alive" {
+            return
+        }
+    }
+}

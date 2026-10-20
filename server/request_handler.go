@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"fmt"
@@ -10,18 +10,18 @@ import (
 )
 
 type HTTP_Request struct {
-    method       string
-    url_path     string
-    http_version string
-    header_map   map[string]string // all keys stored lowercase
-    body         []byte
+    Method      string
+    URLPath     string
+    HTTPVersion string
+    HeaderMap   map[string]string // all keys stored lowercase
+    Body        []byte
 }
 
 // ParseRequest streams a single HTTP/1.x request off conn.
 func ParseRequest(conn net.Conn) (*HTTP_Request, error) {
     br := bufio.NewReader(conn)
 
-    req := &HTTP_Request{header_map: make(map[string]string, 16)}
+    req := &HTTP_Request{HeaderMap: make(map[string]string, 16)}
 
     // request line 
     line, err := br.ReadString('\n')
@@ -33,7 +33,7 @@ func ParseRequest(conn net.Conn) (*HTTP_Request, error) {
     if len(parts) != 3 {
         return nil, fmt.Errorf("malformed request line %q", line)
     }
-    req.method, req.url_path, req.http_version = parts[0], parts[1], parts[2]
+    req.Method, req.URLPath, req.HTTPVersion = parts[0], parts[1], parts[2]
 
     //  headers 
     for {
@@ -48,19 +48,20 @@ func ParseRequest(conn net.Conn) (*HTTP_Request, error) {
         if len(kv) != 2 {
             return nil, fmt.Errorf("malformed header %q", line)
         }
-        key := strings.TrimSpace(kv[0])
+        // header names are case-insensitive (RFC 9110), so normalise them
+        key := strings.ToLower(strings.TrimSpace(kv[0]))
         val := strings.TrimSpace(kv[1])
-        req.header_map[key] = val
+        req.HeaderMap[key] = val
     }
 
     // body 
-    if cl_str, ok := req.header_map["content-length"]; ok {
+    if cl_str, ok := req.HeaderMap["content-length"]; ok {
         cl, err := strconv.Atoi(cl_str)
         if err != nil {
             return nil, fmt.Errorf("invalid Content-Length: %w", err)
         }
-        req.body = make([]byte, cl)
-        if _, err := io.ReadFull(br, req.body); err != nil {
+        req.Body = make([]byte, cl)
+        if _, err := io.ReadFull(br, req.Body); err != nil {
             return nil, err
         }
     }
