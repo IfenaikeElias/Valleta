@@ -3,7 +3,6 @@ package server
 import (
 	"fmt"
 	"io"
-	"net"
 	"strings"
 	"bufio"
 	"strconv"
@@ -17,10 +16,9 @@ type HTTP_Request struct {
     Body        []byte
 }
 
-// ParseRequest streams a single HTTP/1.x request off conn.
-func ParseRequest(conn net.Conn) (*HTTP_Request, error) {
-    br := bufio.NewReader(conn)
-
+// ParseRequest reads a single HTTP/1.x request from br. Callers must reuse
+// one reader per connection: it may buffer bytes of the next request.
+func ParseRequest(br *bufio.Reader) (*HTTP_Request, error) {
     req := &HTTP_Request{HeaderMap: make(map[string]string, 16)}
 
     // request line 

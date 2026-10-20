@@ -59,7 +59,7 @@ func parseRaw(t *testing.T, raw string) (*server.HTTP_Request, error) {
 		client.(*net.TCPConn).CloseWrite()
 	}()
 	srv.SetReadDeadline(time.Now().Add(2 * time.Second))
-	return server.ParseRequest(srv)
+	return server.ParseRequest(bufio.NewReader(srv))
 }
 
 // newReq builds a request the way ParseRequest is documented to:
