@@ -264,3 +264,10 @@ func TestBug8_EchoWithoutTrailingSlash(t *testing.T) {
 		t.Fatalf("got %q, want empty echo", r.Text)
 	}
 }
+
+func TestBug8_EchoRejectsBadPercentEncoding(t *testing.T) {
+	r := respond(t, server.EchoHandler{}, &server.Server{}, newReq("GET", "/echo/bad%zz", nil, ""))
+	if r.StatusCode != 400 {
+		t.Fatalf("status %d, want 400 for malformed escape", r.StatusCode)
+	}
+}

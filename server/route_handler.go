@@ -3,6 +3,7 @@ package server
 import (
 	"io"
 	"net"
+	"net/url"
 	"os"
 	"strings"
     "path/filepath"
@@ -66,7 +67,13 @@ func (h RootHandler) Respond(conn net.Conn, req *HTTP_Request, s *Server) {
 }
 
 func (e EchoHandler) Respond(conn net.Conn, req *HTTP_Request, s *Server) {
-    msg := strings.TrimPrefix(req.URLPath, "/echo/")
+    // "/echo" and "/echo/" both echo nothing
+    msg := strings.TrimPrefix(strings.TrimPrefix(req.URLPath, "/echo"), "/")
+    msg, err := url.PathUnescape(msg)
+    if err != nil {
+        s.SendResponse("400 Bad Request", conn, "malformed percent-encoding", DefaultConnection(req), "text/plain", "")
+        return
+    }
     body, encoding := CompressIfAllowed(req, []byte(msg))
     s.SendResponse("200 OK", conn, body, DefaultConnection(req), "text/plain", encoding)
 }
