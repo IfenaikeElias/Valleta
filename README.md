@@ -176,11 +176,11 @@ To test various end-points and methods:
 
     How it works:
 
-        - The server checks for the "Connection: keep-alive header.
+        - HTTP/1.1 connections stay open by default, so the client can send more requests on the same connection.
 
-        - If found, it keeps the connection open to process additional requests from the same client.
+        - `Connection: close` (or an HTTP/1.0 request without `Connection: keep-alive`) closes the connection after the response.
 
-        - If not specified (or close is specified), the connection is closed after the first response.
+        - Idle connections are closed after 5 seconds without a new request.
 
 ---
 

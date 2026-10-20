@@ -40,11 +40,22 @@ func CompressIfAllowed(req *HTTP_Request, raw []byte) (string, string) {
     return string(raw), ""
 }
 
+// DefaultConnection decides whether the connection stays open after this
+// request: "keep-alive" or "close". An explicit Connection header wins;
+// otherwise HTTP/1.1 is persistent by default and HTTP/1.0 is not.
 func DefaultConnection(req *HTTP_Request) string {
-    if v, ok := req.HeaderMap["connection"]; ok {
-        return v
+    for _, tok := range strings.Split(strings.ToLower(req.HeaderMap["connection"]), ",") {
+        switch strings.TrimSpace(tok) {
+        case "close":
+            return "close"
+        case "keep-alive":
+            return "keep-alive"
+        }
     }
-    return "close"
+    if req.HTTPVersion == "HTTP/1.0" {
+        return "close"
+    }
+    return "keep-alive"
 }
 
 //  handlers 

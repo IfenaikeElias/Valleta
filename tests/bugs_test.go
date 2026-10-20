@@ -143,13 +143,20 @@ func TestBug3_PipelinedRequestsThroughHandleConn(t *testing.T) {
 
 // Bug 4: connections are only closed on "Connection: close"; no read timeouts.
 
-func TestBug4_ClosesConnectionOnOtherConnectionHeader(t *testing.T) {
+// Connection values other than close/keep-alive used to make HandleConn
+// return without closing the socket. Under HTTP/1.1 such a connection should
+// stay usable, and still close cleanly once the client asks.
+func TestBug4_OtherConnectionHeaderKeepsServingThenCloses(t *testing.T) {
 	c, br := dialServer(t, startServer(t))
 	fmt.Fprint(c, "GET / HTTP/1.1\r\nhost: x\r\nconnection: upgrade\r\n\r\n")
 	readResponse(t, br)
+	fmt.Fprint(c, "GET / HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n")
+	if _, err := readResponseErr(br); err != nil {
+		t.Fatalf("second request after Connection: upgrade: %v", err)
+	}
 	c.SetReadDeadline(time.Now().Add(time.Second))
 	if _, err := br.ReadByte(); err != io.EOF {
-		t.Fatalf("server left the connection open (leaked), read gave %v", err)
+		t.Fatalf("server did not close after Connection: close, read gave %v", err)
 	}
 }
 
