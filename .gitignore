@@ -3,7 +3,5 @@ bin/
 *.log
 *.out
 .vscode
-go.mod
-go.sum
 newfile.txt
 
