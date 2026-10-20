@@ -79,6 +79,30 @@ func TestBug2_NegativeContentLengthDoesNotPanic(t *testing.T) {
 	}
 }
 
+func TestBug2_OversizedContentLengthRejected(t *testing.T) {
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("ParseRequest panicked (would crash the server): %v", r)
+		}
+	}()
+	// far beyond any sane body; must be refused before allocating
+	_, err := parseRaw(t, fmt.Sprintf("POST /files/x HTTP/1.1\r\ncontent-length: %d\r\n\r\n", int64(1)<<62))
+	if err == nil {
+		t.Fatal("expected an error for oversized Content-Length")
+	}
+}
+
+func TestBug2_ContentLengthAtLimitAccepted(t *testing.T) {
+	body := strings.Repeat("x", server.MaxBodySize)
+	req, err := parseRaw(t, fmt.Sprintf("POST /files/x HTTP/1.1\r\ncontent-length: %d\r\n\r\n%s", len(body), body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(req.Body) != server.MaxBodySize {
+		t.Fatalf("body length %d, want %d", len(req.Body), server.MaxBodySize)
+	}
+}
+
 // Bug 3: a new bufio.Reader per request drops bytes it already buffered.
 
 func TestBug3_PipelinedRequestsOnOneConnection(t *testing.T) {

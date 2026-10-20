@@ -60,6 +60,10 @@ func ParseRequest(conn net.Conn) (*HTTP_Request, error) {
         if err != nil {
             return nil, fmt.Errorf("invalid Content-Length: %w", err)
         }
+        // reject before allocating: a negative or huge length would panic or OOM
+        if cl < 0 || cl > MaxBodySize {
+            return nil, fmt.Errorf("Content-Length %d out of range (max %d)", cl, MaxBodySize)
+        }
         req.Body = make([]byte, cl)
         if _, err := io.ReadFull(br, req.Body); err != nil {
             return nil, err

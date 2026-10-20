@@ -11,6 +11,9 @@ import (
 const CRLF = "\r\n"
 const ServerName = "myGoHTTP/1.0"
 
+// MaxBodySize caps the Content-Length a request may declare.
+const MaxBodySize = 10 << 20 // 10 MB
+
 
 type Server struct {
     Listener  net.Listener
