@@ -137,7 +137,7 @@ To test various end-points and methods:
 - **Echo endpoint:**  
     To create a new file on the server:
         Send a message to be echoed back by the server:
-            `curl http://localhost:8080/echo/hello, anyone home!!!`
+            `curl "http://localhost:8080/echo/hello,%20anyone%20home!!!"`
 
 - **Root endpoint:**
     Acess the root of the server:
