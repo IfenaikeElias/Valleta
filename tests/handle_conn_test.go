@@ -116,3 +116,18 @@ func TestHandleConn_ConcurrentConnections(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestHandleConn_CustomIdleTimeout(t *testing.T) {
+	srv, client := tcpPair(t)
+	s := &server.Server{Router: server.Routes, IdleTimeout: 100 * time.Millisecond}
+	go s.HandleConn(srv)
+
+	client.SetReadDeadline(time.Now().Add(2 * time.Second))
+	start := time.Now()
+	if _, err := client.Read(make([]byte, 1)); err != io.EOF {
+		t.Fatalf("expected server to close idle connection, got %v", err)
+	}
+	if took := time.Since(start); took > time.Second {
+		t.Fatalf("closed after %v, want ~100ms", took)
+	}
+}
