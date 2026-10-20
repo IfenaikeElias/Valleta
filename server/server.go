@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"strings"
 	"time"
 )
 
@@ -48,7 +47,7 @@ func (s *Server) CloseConn() {
     }
 }
 
-// HandleConn serves requests on c until the client stops asking for keep-alive.
+// HandleConn serves requests on c until the connection should close.
 func (s *Server) HandleConn(c net.Conn) {
     defer c.Close()
 
@@ -69,9 +68,7 @@ func (s *Server) HandleConn(c net.Conn) {
 
         s.Route(c, req)
 
-        // close if either side does not want keep-alive
-        connHeader := strings.ToLower(req.HeaderMap["connection"])
-        if connHeader != "keep-alive" {
+        if DefaultConnection(req) == "close" {
             return
         }
     }

@@ -36,12 +36,27 @@ func TestCompressIfAllowed(t *testing.T) {
 }
 
 func TestDefaultConnection(t *testing.T) {
-	if got := server.DefaultConnection(newReq("GET", "/", nil, "")); got != "close" {
-		t.Errorf("missing header = %q, want close", got)
+	cases := []struct {
+		version, header, want string
+	}{
+		{"HTTP/1.1", "", "keep-alive"}, // HTTP/1.1 is persistent by default
+		{"HTTP/1.0", "", "close"},      // HTTP/1.0 is not
+		{"HTTP/1.1", "close", "close"},
+		{"HTTP/1.1", "Close", "close"},
+		{"HTTP/1.0", "keep-alive", "keep-alive"},
+		{"HTTP/1.0", "Keep-Alive", "keep-alive"},
+		{"HTTP/1.1", "upgrade", "keep-alive"},
+		{"HTTP/1.1", "Upgrade, close", "close"},
 	}
-	r := newReq("GET", "/", map[string]string{"connection": "keep-alive"}, "")
-	if got := server.DefaultConnection(r); got != "keep-alive" {
-		t.Errorf("present header = %q, want keep-alive", got)
+	for _, tc := range cases {
+		r := newReq("GET", "/", nil, "")
+		r.HTTPVersion = tc.version
+		if tc.header != "" {
+			r.HeaderMap["connection"] = tc.header
+		}
+		if got := server.DefaultConnection(r); got != tc.want {
+			t.Errorf("%s with Connection %q = %q, want %q", tc.version, tc.header, got, tc.want)
+		}
 	}
 }
 

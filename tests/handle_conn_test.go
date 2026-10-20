@@ -51,12 +51,18 @@ func TestHandleConn_ServesRequest(t *testing.T) {
 	}
 }
 
-func TestHandleConn_ClosesWithoutKeepAlive(t *testing.T) {
-	c, br := dialServer(t, startServer(t))
-	fmt.Fprint(c, "GET /echo/x HTTP/1.1\r\nHost: x\r\n\r\n")
-	readResponse(t, br)
-	if _, err := br.ReadByte(); err != io.EOF {
-		t.Fatalf("expected server to close, got %v", err)
+func TestHandleConn_ClosesWhenAsked(t *testing.T) {
+	addr := startServer(t)
+	for name, raw := range map[string]string{
+		"HTTP/1.0 default":  "GET /echo/x HTTP/1.0\r\nHost: x\r\n\r\n",
+		"Connection: close": "GET /echo/x HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n",
+	} {
+		c, br := dialServer(t, addr)
+		fmt.Fprint(c, raw)
+		readResponse(t, br)
+		if _, err := br.ReadByte(); err != io.EOF {
+			t.Errorf("%s: expected server to close, got %v", name, err)
+		}
 	}
 }
 
