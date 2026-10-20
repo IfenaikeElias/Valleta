@@ -7,6 +7,7 @@ package tests
 //   go test ./tests/ -skip Bug     # everything else
 
 import (
+	"bufio"
 	"valleta/server"
 
 	"errors"
@@ -109,17 +110,34 @@ func TestBug3_PipelinedRequestsOnOneConnection(t *testing.T) {
 	srv, client := tcpPair(t)
 	client.Write([]byte("GET /a HTTP/1.1\r\nhost: x\r\n\r\nGET /b HTTP/1.1\r\nhost: x\r\n\r\n"))
 	srv.SetReadDeadline(time.Now().Add(time.Second))
+	br := bufio.NewReader(srv)
 
-	first, err := server.ParseRequest(srv)
+	first, err := server.ParseRequest(br)
 	if err != nil || first.URLPath != "/a" {
 		t.Fatalf("first request: %v %v", first, err)
 	}
-	second, err := server.ParseRequest(srv)
+	second, err := server.ParseRequest(br)
 	if err != nil {
 		t.Fatalf("second pipelined request lost: %v", err)
 	}
 	if second.URLPath != "/b" {
 		t.Fatalf("second path = %q, want /b", second.URLPath)
+	}
+}
+
+func TestBug3_PipelinedRequestsThroughHandleConn(t *testing.T) {
+	c, br := dialServer(t, startServer(t))
+	// both requests in one write, before reading any response
+	fmt.Fprint(c, "GET /echo/a HTTP/1.1\r\nHost: x\r\nConnection: keep-alive\r\n\r\n"+
+		"GET /echo/b HTTP/1.1\r\nHost: x\r\nConnection: keep-alive\r\n\r\n")
+	for _, want := range []string{"a", "b"} {
+		r, err := readResponseErr(br)
+		if err != nil {
+			t.Fatalf("response %q never arrived: %v", want, err)
+		}
+		if r.Text != want {
+			t.Fatalf("got %q, want %q", r.Text, want)
+		}
 	}
 }
 

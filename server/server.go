@@ -2,6 +2,7 @@ package server
 
 
 import (
+	"bufio"
 	"fmt"
 	"net"
 	"os"
@@ -43,8 +44,9 @@ func (s *Server) CloseConn() {
 
 // HandleConn serves requests on c until the client stops asking for keep-alive.
 func (s *Server) HandleConn(c net.Conn) {
+    br := bufio.NewReader(c)
     for {
-        req, err := ParseRequest(c)
+        req, err := ParseRequest(br)
         if err != nil {
             // client closed connection or parse error
             return
