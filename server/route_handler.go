@@ -72,6 +72,13 @@ func (e EchoHandler) Respond(conn net.Conn, req *HTTP_Request, s *Server) {
 }
 
 func (f FileHandler) Respond(conn net.Conn, req *HTTP_Request, s *Server) {
+    // without --directory there is nothing to serve; never fall back to the
+    // working directory, where POST could overwrite the server's own files
+    if s.Directory == "" {
+        s.SendResponse("404 Not Found", conn, "files route disabled: start the server with --directory", DefaultConnection(req), "text/plain", "")
+        return
+    }
+
     // validate prefix once and peel filename
     if !strings.HasPrefix(req.URLPath, "/files/") {
         s.SendResponse("404 Not Found", conn, "invalid files route", DefaultConnection(req), "text/plain", "")
