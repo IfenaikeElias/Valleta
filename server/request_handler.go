@@ -48,7 +48,8 @@ func ParseRequest(conn net.Conn) (*HTTP_Request, error) {
         if len(kv) != 2 {
             return nil, fmt.Errorf("malformed header %q", line)
         }
-        key := strings.TrimSpace(kv[0])
+        // header names are case-insensitive (RFC 9110), so normalise them
+        key := strings.ToLower(strings.TrimSpace(kv[0]))
         val := strings.TrimSpace(kv[1])
         req.HeaderMap[key] = val
     }
