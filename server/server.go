@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"strings"
+	"time"
 )
 
 const CRLF = "\r\n"
@@ -16,10 +17,15 @@ const ServerName = "myGoHTTP/1.0"
 const MaxBodySize = 10 << 20 // 10 MB
 
 
+// DefaultIdleTimeout is how long a connection may sit without sending a
+// request before it is closed.
+const DefaultIdleTimeout = 5 * time.Second
+
 type Server struct {
-    Listener  net.Listener
-    Router    map[string]Handler
-    Directory string
+    Listener    net.Listener
+    Router      map[string]Handler
+    Directory   string
+    IdleTimeout time.Duration // 0 means DefaultIdleTimeout
 }
 
 func (s *Server) ListenforConn(addr string) {
@@ -44,8 +50,17 @@ func (s *Server) CloseConn() {
 
 // HandleConn serves requests on c until the client stops asking for keep-alive.
 func (s *Server) HandleConn(c net.Conn) {
+    defer c.Close()
+
+    timeout := s.IdleTimeout
+    if timeout == 0 {
+        timeout = DefaultIdleTimeout
+    }
+
     br := bufio.NewReader(c)
     for {
+        // drop idle or slow clients instead of holding the socket forever
+        c.SetReadDeadline(time.Now().Add(timeout))
         req, err := ParseRequest(br)
         if err != nil {
             // client closed connection or parse error
