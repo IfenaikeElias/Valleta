@@ -1,0 +1,118 @@
+package tests
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"net"
+	"sync"
+	"testing"
+	"time"
+
+	"valleta/server"
+)
+
+// startServer runs the same accept loop as cmd/valleta on a random local
+// port and returns its address.
+func startServer(t *testing.T) string {
+	t.Helper()
+	s := &server.Server{Router: server.Routes}
+	s.ListenforConn("127.0.0.1:0")
+	t.Cleanup(s.CloseConn)
+	go func() {
+		for {
+			conn, err := s.AcceptConn()
+			if err != nil {
+				return
+			}
+			go s.HandleConn(conn)
+		}
+	}()
+	return s.Listener.Addr().String()
+}
+
+func dialServer(t *testing.T, addr string) (net.Conn, *bufio.Reader) {
+	t.Helper()
+	c, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.SetDeadline(time.Now().Add(3 * time.Second))
+	t.Cleanup(func() { c.Close() })
+	return c, bufio.NewReader(c)
+}
+
+func TestHandleConn_ServesRequest(t *testing.T) {
+	c, br := dialServer(t, startServer(t))
+	fmt.Fprint(c, "GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+	r := readResponse(t, br)
+	if r.StatusCode != 200 || r.Text != "Hey This is root" {
+		t.Fatalf("got %d %q", r.StatusCode, r.Text)
+	}
+}
+
+func TestHandleConn_ClosesWithoutKeepAlive(t *testing.T) {
+	c, br := dialServer(t, startServer(t))
+	fmt.Fprint(c, "GET /echo/x HTTP/1.1\r\nHost: x\r\n\r\n")
+	readResponse(t, br)
+	if _, err := br.ReadByte(); err != io.EOF {
+		t.Fatalf("expected server to close, got %v", err)
+	}
+}
+
+func TestHandleConn_KeepAliveServesMultipleRequests(t *testing.T) {
+	c, br := dialServer(t, startServer(t))
+	for i := 0; i < 3; i++ {
+		fmt.Fprintf(c, "GET /echo/%d HTTP/1.1\r\nhost: x\r\nconnection: keep-alive\r\n\r\n", i)
+		r := readResponse(t, br)
+		if r.Text != fmt.Sprint(i) {
+			t.Fatalf("request %d: got %q", i, r.Text)
+		}
+	}
+}
+
+func TestHandleConn_ReturnsOnClientDisconnect(t *testing.T) {
+	srv, client := tcpPair(t)
+	done := make(chan struct{})
+	go func() {
+		(&server.Server{Router: server.Routes}).HandleConn(srv)
+		close(done)
+	}()
+	client.Close()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("HandleConn did not return after client hung up")
+	}
+}
+
+func TestHandleConn_ConcurrentConnections(t *testing.T) {
+	addr := startServer(t)
+	var wg sync.WaitGroup
+	errs := make(chan error, 50)
+	for i := 0; i < 50; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			c, err := net.Dial("tcp", addr)
+			if err != nil {
+				errs <- err
+				return
+			}
+			defer c.Close()
+			c.SetDeadline(time.Now().Add(3 * time.Second))
+			fmt.Fprintf(c, "GET /echo/c%d HTTP/1.1\r\nHost: x\r\n\r\n", i)
+			r, err := readResponseErr(bufio.NewReader(c))
+			if err != nil {
+				errs <- err
+			} else if r.Text != fmt.Sprintf("c%d", i) {
+				errs <- fmt.Errorf("conn %d got %q", i, r.Text)
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Error(err)
+	}
+}

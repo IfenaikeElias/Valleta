@@ -56,13 +56,19 @@ This project is a lightweight **custom HTTP server** built from scratch in **Go 
 ## Project Structure
 
 ```t
-├── src/                      # Core Go source files
-│   ├── main.go               # Server entry point
+├── cmd/valleta/
+│   └── main.go               # Entry point: flags + accept loop
+│
+├── server/                   # Core server package
+│   ├── server.go             # Listener and per-connection loop (HandleConn)
 │   ├── router.go             # URL routing and route resolution
 │   ├── route_handler.go      # Implementations of route handlers
 │   ├── request_handler.go    # Request parsing logic
 │   ├── response.go           # Response construction and sending
 │   └── gzip_compressor.go    # Utilities for Gzip compression
+│
+├── tests/                    # Unit tests (package tests, imports valleta/server)
+│   └── bugs_test.go          # Known-bug regression tests (expected to fail)
 │
 ├── files/                    # Sample files for GET/POST testing
 │   ├── readme.txt
@@ -97,7 +103,11 @@ Follow the steps below to build and run the custom HTTP server on your local mac
 
 `make build`
 
-### 3. Run project
+### 3. Run tests
+
+`go test ./tests/ -skip Bug` runs the unit tests; `go test ./tests/ -run Bug` runs the known-bug tests, which fail until those bugs are fixed.
+
+### 4. Run project
 
 refence [Usage](#usage) to run and use the server.
 
@@ -109,7 +119,7 @@ refence [Usage](#usage) to run and use the server.
 
 After building the project, you can start the server using:
 
-`./bin/src` 
+`./bin/HTTP_SERVER` 
 or `make run`
 
 ---
@@ -142,7 +152,7 @@ To test various end-points and methods:
   - **files endpoint:** 
     To test file endpoint run the server:
         start server witha specified directory:
-            `./bin/src --directory ./files` 
+            `./bin/HTTP_SERVER --directory ./files` 
 
     To get file from the server:
         in another terminal: 

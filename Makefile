@@ -8,11 +8,11 @@ BIN_DIR=bin
 all: fmt vet tidy clean build run
 
 run:
-	go run ./...
+	go run ./cmd/valleta
 
 build:
 	@mkdir -p $(BIN_DIR)
-	go build -o $(BIN_DIR)/$(APP_NAME) ./...
+	go build -o $(BIN_DIR)/$(APP_NAME) ./cmd/valleta
 
 tidy:
 	go mod tidy
@@ -30,4 +30,4 @@ clean:
 	rm -rf $(BIN_DIR)
 
 install:
-	go install ./...
+	go install ./cmd/valleta
