@@ -17,7 +17,6 @@ func BuildResponseHeader(statusLine, connectionType, contentType, contentEncodin
 
     b.WriteString(statusLine)
     b.WriteString("\r\n")
-
     if connectionType == "" {
         connectionType = "keep-alive"
     }
@@ -69,7 +68,7 @@ func (s *Server) SendResponse(statusCode string, conn net.Conn, body string, hea
     case 1:
         connectionType = headercontents[0]
     }
-
+    // we are only supporting gzip compression for encoding
     if contentEncoding != "" && contentEncoding != "gzip" {
         contentEncoding = ""
     }
