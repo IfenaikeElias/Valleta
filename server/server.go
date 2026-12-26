@@ -1,8 +1,8 @@
 package server
 
-
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -61,8 +61,12 @@ func (s *Server) HandleConn(c net.Conn) {
         // drop idle or slow clients instead of holding the socket forever
         c.SetReadDeadline(time.Now().Add(timeout))
         req, err := ParseRequest(br)
+        // error coult be a mlformed request so we should write a 400 response back to the connection here if that be the case
         if err != nil {
             // client closed connection or parse error
+            if errors.Is(err, ErrBadRequest) { 
+                s.SendResponse("400 Bad request", c, "malformed request", "close")
+            }
             return
         }
 
