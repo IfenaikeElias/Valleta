@@ -46,7 +46,7 @@ func (s *Server) Route(conn net.Conn, req *HTTP_Request) {
     })
 
     body, encoding := CompressIfAllowed(req, not_found_page)
-    s.SendResponse("404 Not Found", conn, body, DefaultConnection(req), "text/html", encoding)
+    s.SendResponse(conn, HTTP_Response{Status: "404 Not Found", Body: body, Connection: DefaultConnection(req), ContentType: "text/html", ContentEncoding: encoding})
 }
 
 var (

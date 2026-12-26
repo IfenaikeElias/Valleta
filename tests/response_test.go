@@ -14,7 +14,7 @@ import (
 )
 
 func TestBuildResponseheader_AllFields(t *testing.T) {
-	h := string(server.BuildResponseHeader("HTTP/1.1 200 OK", "close", "text/plain", "gzip", 42))
+	h := string(server.BuildResponseHeader(server.HTTP_Response{Status: "200 OK", Body: strings.Repeat("x", 42), Connection: "close", ContentType: "text/plain", ContentEncoding: "gzip"}))
 
 	if !strings.HasPrefix(h, "HTTP/1.1 200 OK\r\n") {
 		t.Errorf("status line missing: %q", h)
@@ -44,7 +44,7 @@ func TestBuildResponseheader_AllFields(t *testing.T) {
 }
 
 func TestBuildResponseheader_DefaultsAndOmissions(t *testing.T) {
-	h := string(server.BuildResponseHeader("HTTP/1.1 204 No Content", "", "", "", 0))
+	h := string(server.BuildResponseHeader(server.HTTP_Response{Status: "204 No Content"}))
 	if !strings.Contains(h, "Connection: keep-alive\r\n") {
 		t.Errorf("empty connection type should default to keep-alive: %q", h)
 	}
@@ -59,7 +59,7 @@ func TestBuildResponseheader_DefaultsAndOmissions(t *testing.T) {
 func TestSendResponse_WritesHeadersAndBody(t *testing.T) {
 	s := &server.Server{}
 	r := serve(t, func(c net.Conn) {
-		s.SendResponse("201 Created", c, "made it", "keep-alive", "text/plain", "gzip")
+		s.SendResponse(c, server.HTTP_Response{Status: "201 Created", Body: "made it", Connection: "keep-alive", ContentType: "text/plain", ContentEncoding: "gzip"})
 	})
 	if r.StatusCode != 201 || r.Text != "made it" {
 		t.Fatalf("got %d %q", r.StatusCode, r.Text)
@@ -69,39 +69,44 @@ func TestSendResponse_WritesHeadersAndBody(t *testing.T) {
 	}
 }
 
-func TestSendResponse_VariadicHeaderArgs(t *testing.T) {
+func TestSendResponse_OptionalHeaderFields(t *testing.T) {
 	s := &server.Server{}
 	cases := []struct {
-		args               []string
+		resp               server.HTTP_Response
 		conn, ctype, encod string
 	}{
-		{nil, "keep-alive", "", ""},
-		{[]string{"close"}, "close", "", ""},
-		{[]string{"close", "text/html"}, "close", "text/html", ""},
-		{[]string{"close", "text/html", "gzip"}, "close", "text/html", "gzip"},
+		{server.HTTP_Response{}, "keep-alive", "", ""},
+		{server.HTTP_Response{Connection: "close"}, "close", "", ""},
+		{server.HTTP_Response{Connection: "close", ContentType: "text/html"}, "close", "text/html", ""},
+		{server.HTTP_Response{Connection: "close", ContentType: "text/html", ContentEncoding: "gzip"}, "close", "text/html", "gzip"},
+		// fields can be set independently, no positional ordering
+		{server.HTTP_Response{ContentEncoding: "gzip"}, "keep-alive", "", "gzip"},
 	}
 	for _, tc := range cases {
-		r := serve(t, func(c net.Conn) { s.SendResponse("200 OK", c, "x", tc.args...) })
+		tc.resp.Status, tc.resp.Body = "200 OK", "x"
+		r := serve(t, func(c net.Conn) { s.SendResponse(c, tc.resp) })
 		// net/http moves "Connection: close" out of Header into resp.Close
 		got := r.Header.Get("Connection")
 		if r.Close {
 			got = "close"
 		}
 		if got != tc.conn {
-			t.Errorf("args %v: Connection = %q, want %q", tc.args, got, tc.conn)
+			t.Errorf("%+v: Connection = %q, want %q", tc.resp, got, tc.conn)
 		}
 		if got := r.Header.Get("Content-Type"); got != tc.ctype {
-			t.Errorf("args %v: Content-Type = %q, want %q", tc.args, got, tc.ctype)
+			t.Errorf("%+v: Content-Type = %q, want %q", tc.resp, got, tc.ctype)
 		}
 		if got := r.Header.Get("Content-Encoding"); got != tc.encod {
-			t.Errorf("args %v: Content-Encoding = %q, want %q", tc.args, got, tc.encod)
+			t.Errorf("%+v: Content-Encoding = %q, want %q", tc.resp, got, tc.encod)
 		}
 	}
 }
 
 func TestSendResponse_DropsUnsupportedEncoding(t *testing.T) {
 	s := &server.Server{}
-	r := serve(t, func(c net.Conn) { s.SendResponse("200 OK", c, "x", "close", "text/plain", "br") })
+	r := serve(t, func(c net.Conn) {
+		s.SendResponse(c, server.HTTP_Response{Status: "200 OK", Body: "x", Connection: "close", ContentType: "text/plain", ContentEncoding: "br"})
+	})
 	if enc := r.Header.Get("Content-Encoding"); enc != "" {
 		t.Fatalf("Content-Encoding = %q, want it dropped", enc)
 	}
@@ -110,7 +115,7 @@ func TestSendResponse_DropsUnsupportedEncoding(t *testing.T) {
 func TestSendResponse_ClosesOnConnectionClose(t *testing.T) {
 	s := &server.Server{}
 	srv, client := tcpPair(t)
-	s.SendResponse("200 OK", srv, "bye", "Close")
+	s.SendResponse(srv, server.HTTP_Response{Status: "200 OK", Body: "bye", Connection: "Close"})
 
 	client.SetReadDeadline(time.Now().Add(2 * time.Second))
 	br := bufio.NewReader(client)
@@ -123,7 +128,7 @@ func TestSendResponse_ClosesOnConnectionClose(t *testing.T) {
 func TestSendResponse_KeepsConnectionOpenOnKeepAlive(t *testing.T) {
 	s := &server.Server{}
 	srv, client := tcpPair(t)
-	s.SendResponse("200 OK", srv, "still here", "keep-alive")
+	s.SendResponse(srv, server.HTTP_Response{Status: "200 OK", Body: "still here", Connection: "keep-alive"})
 
 	client.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
 	br := bufio.NewReader(client)

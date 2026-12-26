@@ -10,13 +10,25 @@ import (
 // write function to send response (generalize for different type of responses )
 // implement different route handlers
 
+// HTTP_Response is everything SendResponse writes. Zero values mean
+// "use the default" or "omit", so set only the fields you need.
+type HTTP_Response struct {
+    Status          string // e.g. "200 OK"; "HTTP/1.1 " is added for you
+    Body            string
+    Connection      string // "" -> "keep-alive"
+    ContentType     string // "" -> header omitted
+    ContentEncoding string // only "gzip" is sent; anything else is dropped
+}
+
 // Processing response
-func BuildResponseHeader(statusLine, connectionType, contentType, contentEncoding string, bodyLen int) []byte {
+func BuildResponseHeader(hres HTTP_Response) []byte {
     var b strings.Builder
     b.Grow(256)
 
-    b.WriteString(statusLine)
+    b.WriteString("HTTP/1.1 ")
+    b.WriteString(hres.Status)
     b.WriteString("\r\n")
+    connectionType := hres.Connection
     if connectionType == "" {
         connectionType = "keep-alive"
     }
@@ -24,18 +36,17 @@ func BuildResponseHeader(statusLine, connectionType, contentType, contentEncodin
     b.WriteString(connectionType)
     b.WriteString("\r\n")
 
-    if contentType != "" {
+    if hres.ContentType != "" {
         b.WriteString("Content-Type: ")
-        b.WriteString(contentType)
+        b.WriteString(hres.ContentType)
         b.WriteString("\r\n")
     }
 
-    if contentEncoding != "" {
-        b.WriteString("Content-Encoding: ")
-        b.WriteString(contentEncoding)
-        b.WriteString("\r\n")
+    // we are only supporting gzip compression for encoding
+    if hres.ContentEncoding == "gzip" {
+        b.WriteString("Content-Encoding: gzip\r\n")
     }
-
+    bodyLen := len(hres.Body)
     b.WriteString("Content-Length: ")
     b.WriteString(strconv.Itoa(bodyLen))
     b.WriteString("\r\n")
@@ -51,34 +62,10 @@ func BuildResponseHeader(statusLine, connectionType, contentType, contentEncodin
     return []byte(b.String())
 }
 
-func (s *Server) SendResponse(statusCode string, conn net.Conn, body string, headercontents ...string) {
-    var (
-        connectionType  string
-        contentType     string
-        contentEncoding string
-    )
-
-    switch len(headercontents) {
-    case 3:
-        contentEncoding = headercontents[2]
-        fallthrough
-    case 2:
-        contentType = headercontents[1]
-        fallthrough
-    case 1:
-        connectionType = headercontents[0]
-    }
-    // we are only supporting gzip compression for encoding
-    if contentEncoding != "" && contentEncoding != "gzip" {
-        contentEncoding = ""
-    }
-
-    bodyBytes := []byte(body)
-    headerBytes := BuildResponseHeader("HTTP/1.1 "+statusCode, connectionType, contentType, contentEncoding, len(bodyBytes))
-
-    conn.Write(append(headerBytes, bodyBytes...))
-
-    if strings.ToLower(connectionType) == "close" {
+func (s *Server) SendResponse(conn net.Conn, hres HTTP_Response) {
+    headerBytes := BuildResponseHeader(hres)
+    conn.Write(append(headerBytes, hres.Body...))
+    if strings.ToLower(hres.Connection) == "close" {
         conn.Close()
     }
 }

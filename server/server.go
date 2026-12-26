@@ -63,9 +63,11 @@ func (s *Server) HandleConn(c net.Conn) {
         req, err := ParseRequest(br)
         // error coult be a mlformed request so we should write a 400 response back to the connection here if that be the case
         if err != nil {
-            // client closed connection or parse error
+            // client closed connection or parser error
+            // TODO in order not to struggle with the other of header content sent aas arguement to SendResponse
+            // we will make a header content struct.
             if errors.Is(err, ErrBadRequest) { 
-                s.SendResponse("400 Bad request", c, "malformed request", "close")
+                s.SendResponse(c, HTTP_Response{Status: "400 Bad Request", Body: "malformed request", Connection: "close"})
             }
             return
         }
