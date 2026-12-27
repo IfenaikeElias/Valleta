@@ -8,8 +8,7 @@ package tests
 
 import (
 	"bufio"
-	"valleta/server"
-
+	"github.com/IfenaikeElias/Valleta/server"
 	"errors"
 	"fmt"
 	"io"

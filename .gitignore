@@ -5,3 +5,4 @@ bin/
 .vscode
 newfile.txt
 
+.env

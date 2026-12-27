@@ -8,8 +8,7 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"valleta/server"
+	"github.com/IfenaikeElias/Valleta/server"
 )
 
 // startServer runs the same accept loop as cmd/valleta on a random local

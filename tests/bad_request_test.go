@@ -5,8 +5,7 @@ import (
 	"fmt"
 	"io"
 	"testing"
-
-	"valleta/server"
+	"github.com/IfenaikeElias/Valleta/server"
 )
 
 // Requests the client got wrong: the server should answer 400 and close.

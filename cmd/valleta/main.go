@@ -5,7 +5,7 @@ import (
 	"flag"
 	"fmt"
 
-	"valleta/server"
+	"github.com/IfenaikeElias/Valleta/server"
 )
 
 var directoryFlag = flag.String("directory", "", "Path to file directory")

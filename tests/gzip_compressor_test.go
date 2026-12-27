@@ -1,7 +1,7 @@
 package tests
 
 import (
-	"valleta/server"
+	"github.com/IfenaikeElias/Valleta/server"
 
 	"fmt"
 	"strings"

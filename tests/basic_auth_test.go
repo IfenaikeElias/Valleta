@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"valleta/server"
+	"github.com/IfenaikeElias/Valleta/server"
 )
 
 // secretHandler stands in for the protected route: reaching it means auth passed.

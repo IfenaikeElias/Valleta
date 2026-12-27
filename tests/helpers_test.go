@@ -1,8 +1,7 @@
 package tests
 
 import (
-	"valleta/server"
-
+	"github.com/IfenaikeElias/Valleta/server"
 	"bufio"
 	"bytes"
 	"compress/gzip"
