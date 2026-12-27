@@ -46,6 +46,12 @@ func BuildResponseHeader(hres HTTP_Response) []byte {
     if hres.ContentEncoding == "gzip" {
         b.WriteString("Content-Encoding: gzip\r\n")
     }
+
+    // a 401 must tell the client how to authenticate (RFC 9110 §11.6.1);
+    // Basic is the only scheme we support, so it is hardcoded here
+    if strings.HasPrefix(hres.Status, "401") {
+        b.WriteString("WWW-Authenticate: Basic realm=\"valleta\"\r\n")
+    }
     bodyLen := len(hres.Body)
     b.WriteString("Content-Length: ")
     b.WriteString(strconv.Itoa(bodyLen))

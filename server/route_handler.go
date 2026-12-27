@@ -1,16 +1,15 @@
-package server 
+package server
 
 import (
+	"encoding/base64"
 	"io"
+	"mime"
 	"net"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
-    "path/filepath"
-    "mime"
 )
-
-
 
 // routing : given a URL path, figure out which function (handler) shoudl process it
 
@@ -23,6 +22,11 @@ type Handler interface {
 type RootHandler struct{}
 type EchoHandler struct{}
 type FileHandler struct{}
+
+type BasicAuthHandler struct {
+    Next Handler;
+    Validator func(string, string) bool 
+}
 
 var Routes = map[string]Handler{
     "/":      RootHandler{},
@@ -61,6 +65,35 @@ func DefaultConnection(req *HTTP_Request) string {
 
 //  handlers 
 
+
+func (b BasicAuthHandler) Respond(conn net.Conn, req *HTTP_Request, s *Server) {    
+    // fetch the password and username from the HTTP_Request struct 
+    // did they send auth ?
+    if req.HeaderMap["authorization"] == "" {
+        s.SendResponse(conn, HTTP_Response{Status: "401 Unauthorized", Body: "credentials were not specified", Connection: DefaultConnection(req), ContentType: "text/plain"})
+        return
+    }
+    // strip of Basic prefix 
+    scheme, encodedCreds, found := strings.Cut(req.HeaderMap["authorization"], " ")
+    scheme, encodedCreds = strings.Trim(scheme, " "), strings.Trim(encodedCreds, " ")
+    if !found || !strings.EqualFold(scheme, "Basic") {
+        s.SendResponse(conn, HTTP_Response{Status: "401 Unauthorized", Body: "credentials not correct", Connection: DefaultConnection(req), ContentType: "text/plain"})
+            return
+    }
+
+    decodedCreds, err := base64.StdEncoding.DecodeString(encodedCreds)
+    if err !=  nil {
+        s.SendResponse(conn, HTTP_Response{Status: "401 Unauthorized", Body: "credentials not correct", Connection: DefaultConnection(req), ContentType: "text/plain"})
+            return
+    }
+    username, password, found := strings.Cut(string(decodedCreds), ":")
+    if !found || b.Validator == nil || !b.Validator(username, password){
+        s.SendResponse(conn, HTTP_Response{Status: "401 Unauthorized", Body: "credentials not correct", Connection: DefaultConnection(req), ContentType: "text/plain"})
+            return
+    }
+    b.Next.Respond(conn, req, s)
+
+}
 func (h RootHandler) Respond(conn net.Conn, req *HTTP_Request, s *Server) {
     body, encoding := CompressIfAllowed(req, []byte("Hey This is root"))
     s.SendResponse(conn, HTTP_Response{Status: "200 OK", Body: body, Connection: DefaultConnection(req), ContentType: "text/plain", ContentEncoding: encoding})
