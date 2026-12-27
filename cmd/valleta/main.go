@@ -3,7 +3,6 @@ package main
 import (
 	"crypto/subtle"
 	"flag"
-	"fmt"
 
 	"github.com/IfenaikeElias/Valleta/server"
 )
@@ -35,15 +34,5 @@ func main() {
         },
     }
 
-    srv.ListenforConn(":8080")
-
-    for {
-        conn, err := srv.AcceptConn()
-        if err != nil {
-            fmt.Println("Failed to accept connection:", err)
-            continue
-        }
-
-        go srv.HandleConn(conn)
-    }
+    srv.Start(":8080")
 }

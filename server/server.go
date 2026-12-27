@@ -79,3 +79,28 @@ func (s *Server) HandleConn(c net.Conn) {
         }
     }
 }
+
+// Start listens on addr and serves connections until the listener is closed.
+// It is the one call a library user needs: srv.Start(":8080").
+func (s *Server) Start(addr string) {
+    s.ListenforConn(addr)
+    s.Serve()
+}
+
+// Serve accepts connections on an already-open Listener and handles each in
+// its own goroutine. It returns once the listener is closed (CloseConn).
+func (s *Server) Serve() {
+    for {
+        conn, err := s.AcceptConn()
+        if err != nil {
+            // closed listener: every further Accept fails at once, so stop
+            if errors.Is(err, net.ErrClosed) {
+                return
+            }
+            fmt.Println("Failed to accept connection:", err)
+            continue
+        }
+
+        go s.HandleConn(conn)
+    }
+}

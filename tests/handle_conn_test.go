@@ -3,30 +3,30 @@ package tests
 import (
 	"bufio"
 	"fmt"
+	"github.com/IfenaikeElias/Valleta/server"
 	"io"
 	"net"
 	"sync"
 	"testing"
 	"time"
-	"github.com/IfenaikeElias/Valleta/server"
 )
 
-// startServer runs the same accept loop as cmd/valleta on a random local
-// port and returns its address.
+// startServer runs the server's own accept loop (Serve, which Start uses)
+// on a random local port and returns its address. Listening first lets the
+// test learn the port before the blocking loop starts.
 func startServer(t *testing.T) string {
 	t.Helper()
 	s := &server.Server{Router: server.Routes}
 	s.ListenforConn("127.0.0.1:0")
-	t.Cleanup(s.CloseConn)
+	done := make(chan struct{})
 	go func() {
-		for {
-			conn, err := s.AcceptConn()
-			if err != nil {
-				return
-			}
-			go s.HandleConn(conn)
-		}
+		s.Serve()
+		close(done)
 	}()
+	t.Cleanup(func() {
+		s.CloseConn()
+		<-done // Serve must return once the listener is closed
+	})
 	return s.Listener.Addr().String()
 }
 

@@ -1,13 +1,16 @@
 package tests
 
 import (
-	"github.com/IfenaikeElias/Valleta/server"
+	"bufio"
 	"errors"
+	"fmt"
+	"github.com/IfenaikeElias/Valleta/server"
 	"net"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestListenforConnAndAcceptConn(t *testing.T) {
@@ -64,5 +67,59 @@ func TestListenforConn_ExitsWhenAddressInUse(t *testing.T) {
 	}
 	if !strings.Contains(string(out), "Failed to bind") {
 		t.Fatalf("missing error message:\n%s", out)
+	}
+}
+
+// Serve must stop once the listener is closed instead of spinning on
+// Accept errors forever.
+func TestServe_ReturnsAfterCloseConn(t *testing.T) {
+	s := &server.Server{Router: server.Routes}
+	s.ListenforConn("127.0.0.1:0")
+	done := make(chan struct{})
+	go func() {
+		s.Serve()
+		close(done)
+	}()
+	s.CloseConn()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Serve did not return after CloseConn")
+	}
+}
+
+// Start is the one-call entry point for library users: it must bind the
+// address it is given and serve real requests on it.
+func TestStart_ListensAndServes(t *testing.T) {
+	// reserve a free port, then hand it to Start
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	ln.Close()
+
+	s := &server.Server{Router: server.Routes}
+	go s.Start(addr)
+
+	// Start binds in the background, so retry until it accepts
+	var c net.Conn
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		if c, err = net.Dial("tcp", addr); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("Start never listened on %s: %v", addr, err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(2 * time.Second))
+
+	fmt.Fprint(c, "GET /echo/started HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+	r := readResponse(t, bufio.NewReader(c))
+	if r.StatusCode != 200 || r.Text != "started" {
+		t.Fatalf("got %d %q, want 200 \"started\"", r.StatusCode, r.Text)
 	}
 }
