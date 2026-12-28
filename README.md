@@ -33,25 +33,6 @@ repository, using only Go's standard library.
 
 ---
 
-## What Valleta is for
-
-Most Go servers are built on `net/http`, which hides the protocol: you never
-see a request line, a header block or a keep-alive decision. Valleta takes the
-opposite approach. Each part of serving HTTP is a small piece of code you can
-read, change and test:
-
-- **Reading a request** off a TCP connection: request line, headers, body, query string.
-- **Routing** it to a handler.
-- **Writing the response:** status line, headers, optional gzip.
-- **Deciding whether the connection stays open** for the next request.
-
-You can use it to:
-
-- **Build small services**: JSON APIs, file storage, internal tools, with a small API.
-- **Experiment with HTTP itself**: change how parsing, routing or connection
-  handling works and see the effect immediately, backed by a test suite.
-- **Benchmark changes**: a load-testing setup with charts is included (see [Performance](#performance)).
-
 ## Features
 
 - **HTTP/1.1 parsing.** Request line, case-insensitive headers, `Content-Length` bodies, and query parameters (`?key=value`).
