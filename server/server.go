@@ -2,6 +2,7 @@ package server
 
 import (
 	"bufio"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log"
@@ -37,6 +38,24 @@ func (s *Server) ListenforConn(addr string) {
     }
     s.Listener = ln
     fmt.Println("Listening on", addr)
+}
+
+// ListenforTLSConn is ListenforConn for HTTPS: connections accepted on
+// s.Listener are TLS-encrypted using the PEM certificate and key files.
+// Like ListenforConn, it exits the process if it cannot start.
+func (s *Server) ListenforTLSConn(addr, certFile, keyFile string) {
+    // load before binding, so a bad cert never leaves a port half-open
+    cert, err := tls.LoadX509KeyPair(certFile, keyFile)
+    if err != nil {
+        fmt.Println("Failed to load TLS certificate --", err)
+        os.Exit(1)
+    }
+    s.ListenforConn(addr)
+    s.Listener = tls.NewListener(s.Listener, &tls.Config{
+        Certificates: []tls.Certificate{cert},
+        MinVersion:   tls.VersionTLS12, // TLS 1.0/1.1 are deprecated (RFC 8996)
+    })
+    fmt.Println("TLS enabled on", addr)
 }
 
 func (s *Server) AcceptConn() (net.Conn, error) {
@@ -95,6 +114,12 @@ func (s *Server) HandleConn(c net.Conn) {
 // It is the one call a library user needs: srv.Start(":8080").
 func (s *Server) Start(addr string) {
     s.ListenforConn(addr)
+    s.Serve()
+}
+
+// StartTLS is Start over HTTPS: srv.StartTLS(":8443", "cert.pem", "key.pem").
+func (s *Server) StartTLS(addr, certFile, keyFile string) {
+    s.ListenforTLSConn(addr, certFile, keyFile)
     s.Serve()
 }
 

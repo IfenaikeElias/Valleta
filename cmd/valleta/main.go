@@ -13,6 +13,9 @@ import (
 
 var directoryFlag = flag.String("directory", "", "Path to file directory")
 var envFileFlag = flag.String("env", ".env", "Path to a KEY=VALUE file to load (skipped if missing)")
+var tlsCertFlag = flag.String("tls-cert", "", "Path to a PEM certificate; with --tls-key, serves HTTPS")
+var tlsKeyFlag = flag.String("tls-key", "", "Path to the PEM private key for --tls-cert")
+var addrFlag = flag.String("addr", ":8080", "Address to listen on")
 
 // Think about main as a script that just runs our server
 // a user can import the serveral parts of the server to use this HTTP server as a library
@@ -52,7 +55,16 @@ func main() {
         },
     }
 
-    srv.Start(":8080")
+    switch {
+    case *tlsCertFlag != "" && *tlsKeyFlag != "":
+        srv.StartTLS(*addrFlag, *tlsCertFlag, *tlsKeyFlag)
+    case *tlsCertFlag != "" || *tlsKeyFlag != "":
+        // only one given: stop rather than silently fall back to plain HTTP
+        fmt.Fprintln(os.Stderr, "--tls-cert and --tls-key must be given together")
+        os.Exit(1)
+    default:
+        srv.Start(*addrFlag)
+    }
 }
 
 // loadEnvFile sets each KEY=VALUE line of path as an environment variable.
