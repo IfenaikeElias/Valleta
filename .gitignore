@@ -12,3 +12,6 @@ newfile.txt
 *.crt
 *.cert
 *.key
+
+# local benchmark tooling and results (charts used in the README live in images/benchmark/)
+/benchmark/
