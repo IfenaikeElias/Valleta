@@ -52,7 +52,7 @@ func (s *Server) CloseConn() {
 // HandleConn serves requests on c until the connection should close.
 func (s *Server) HandleConn(c net.Conn) {
     defer c.Close()
-
+    // recover and log panics that may happen from endpoints
     defer func() {
         if v := recover(); v !=  nil {
             log.Printf("server: %s experienced a panic: %v\n%s", c.RemoteAddr(), v, debug.Stack())
