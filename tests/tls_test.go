@@ -214,7 +214,7 @@ func TestListenforTLSConn_ExitsOnBadCertificate(t *testing.T) {
 			if !errors.As(err, &ee) || ee.ExitCode() != 1 {
 				t.Fatalf("expected exit code 1, got %v\n%s", err, out)
 			}
-			if !strings.Contains(string(out), "Failed to load TLS certificate") {
+			if !strings.Contains(string(out), "server: failed to load TLS certificate") {
 				t.Fatalf("missing error message:\n%s", out)
 			}
 		})

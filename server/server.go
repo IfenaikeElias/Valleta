@@ -4,10 +4,8 @@ import (
 	"bufio"
 	"crypto/tls"
 	"errors"
-	"fmt"
 	"log"
 	"net"
-	"os"
 	"time"
     "runtime/debug"
 )
@@ -33,11 +31,10 @@ type Server struct {
 func (s *Server) ListenforConn(addr string) {
     ln, err := net.Listen("tcp", addr)
     if err != nil {
-        fmt.Println("Failed to bind to", addr, "--", err)
-        os.Exit(1)
+        log.Fatalf("server: failed to bind to %s: %v", addr, err)
     }
     s.Listener = ln
-    fmt.Println("Listening on", addr)
+    log.Printf("server: listening on %s", addr)
 }
 
 // ListenforTLSConn is ListenforConn for HTTPS: connections accepted on
@@ -47,15 +44,14 @@ func (s *Server) ListenforTLSConn(addr, certFile, keyFile string) {
     // load before binding, so a bad cert never leaves a port half-open
     cert, err := tls.LoadX509KeyPair(certFile, keyFile)
     if err != nil {
-        fmt.Println("Failed to load TLS certificate --", err)
-        os.Exit(1)
+        log.Fatalf("server: failed to load TLS certificate: %v", err)
     }
     s.ListenforConn(addr)
     s.Listener = tls.NewListener(s.Listener, &tls.Config{
         Certificates: []tls.Certificate{cert},
         MinVersion:   tls.VersionTLS12, // TLS 1.0/1.1 are deprecated (RFC 8996)
     })
-    fmt.Println("TLS enabled on", addr)
+    log.Printf("server: TLS enabled on %s", addr)
 }
 
 func (s *Server) AcceptConn() (net.Conn, error) {
@@ -133,7 +129,7 @@ func (s *Server) Serve() {
             if errors.Is(err, net.ErrClosed) {
                 return
             }
-            fmt.Println("Failed to accept connection:", err)
+            log.Printf("server: failed to accept connection: %v", err)
             continue
         }
 

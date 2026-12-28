@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"strconv"
 	"strings"
 )
@@ -43,7 +44,8 @@ func readLine(br *bufio.Reader, budget *int) (string, error) {
 
 type HTTP_Request struct {
     Method      string
-    URLPath     string
+    URLPath     string     // path only, query string removed: "/echo/hi"
+    Params      url.Values // query parameters: "?lang=en" -> Params.Get("lang") == "en"
     HTTPVersion string
     HeaderMap   map[string]string // all keys stored lowercase
     Body        []byte
@@ -70,7 +72,15 @@ func ParseRequest(br *bufio.Reader) (*HTTP_Request, error) {
     if len(parts) != 3 {
         return nil, fmt.Errorf("%w: malformed request line %q", ErrBadRequest, line)
     }
-    req.Method, req.URLPath, req.HTTPVersion = parts[0], parts[1], parts[2]
+    req.Method, req.HTTPVersion = parts[0], parts[2]
+
+    // split "/path?query" so routing and handlers only ever see the path
+    path, rawQuery, _ := strings.Cut(parts[1], "?")
+    params, err := url.ParseQuery(rawQuery) // decodes %XX and '+'
+    if err != nil {
+        return nil, fmt.Errorf("%w: malformed query %q", ErrBadRequest, rawQuery)
+    }
+    req.URLPath, req.Params = path, params
 
     //  headers 
     for {

@@ -65,7 +65,7 @@ func TestListenforConn_ExitsWhenAddressInUse(t *testing.T) {
 	if !errors.As(err, &ee) || ee.ExitCode() != 1 {
 		t.Fatalf("expected exit code 1, got %v\n%s", err, out)
 	}
-	if !strings.Contains(string(out), "Failed to bind") {
+	if !strings.Contains(string(out), "server: failed to bind") {
 		t.Fatalf("missing error message:\n%s", out)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"flag"
 	"fmt"
+	"log"
 	"os"
 	"strings"
 
@@ -24,8 +25,7 @@ func main() {
     flag.Parse()
 
     if err := loadEnvFile(*envFileFlag); err != nil {
-        fmt.Fprintln(os.Stderr, "Failed to load env file:", err)
-        os.Exit(1)
+        log.Fatalf("failed to load env file: %v", err)
     }
 
     // credentials for Basic auth on /files; if unset, the validator below
@@ -60,8 +60,7 @@ func main() {
         srv.StartTLS(*addrFlag, *tlsCertFlag, *tlsKeyFlag)
     case *tlsCertFlag != "" || *tlsKeyFlag != "":
         // only one given: stop rather than silently fall back to plain HTTP
-        fmt.Fprintln(os.Stderr, "--tls-cert and --tls-key must be given together")
-        os.Exit(1)
+        log.Fatal("--tls-cert and --tls-key must be given together")
     default:
         srv.Start(*addrFlag)
     }

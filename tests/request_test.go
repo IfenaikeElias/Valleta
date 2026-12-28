@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -287,4 +289,86 @@ func (p *prefixed) Read(b []byte) (int, error) {
 		return n, nil
 	}
 	return p.rest.Read(b)
+}
+
+// ---- query parameters: split off the path into Params ----
+
+func TestParseRequest_QueryParams(t *testing.T) {
+	cases := []struct {
+		name, target, path string
+		params             map[string][]string
+	}{
+		{"no query", "/echo/hi", "/echo/hi", map[string][]string{}},
+		{"single", "/?lang=en", "/", map[string][]string{"lang": {"en"}}},
+		{"several", "/echo/hi?a=1&b=2", "/echo/hi", map[string][]string{"a": {"1"}, "b": {"2"}}},
+		{"repeated key", "/x?tag=a&tag=b", "/x", map[string][]string{"tag": {"a", "b"}}},
+		{"percent and plus decoded", "/x?q=a%20b+c", "/x", map[string][]string{"q": {"a b c"}}},
+		{"key without value", "/x?debug", "/x", map[string][]string{"debug": {""}}},
+		{"empty query", "/x?", "/x", map[string][]string{}},
+		{"? inside value", "/x?next=/a?b", "/x", map[string][]string{"next": {"/a?b"}}},
+		{"path stays encoded", "/echo/a%20b?x=1", "/echo/a%20b", map[string][]string{"x": {"1"}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req, err := parseRaw(t, "GET "+tc.target+" HTTP/1.1\r\nHost: x\r\n\r\n")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if req.URLPath != tc.path {
+				t.Errorf("URLPath = %q, want %q", req.URLPath, tc.path)
+			}
+			if fmt.Sprint(map[string][]string(req.Params)) != fmt.Sprint(tc.params) {
+				t.Errorf("Params = %v, want %v", req.Params, tc.params)
+			}
+		})
+	}
+}
+
+func TestParseRequest_MalformedQueryIsBadRequest(t *testing.T) {
+	for _, target := range []string{"/x?q=%zz", "/x?q=%", "/x?a=1;b=2"} {
+		_, err := parseRaw(t, "GET "+target+" HTTP/1.1\r\nHost: x\r\n\r\n")
+		if !errors.Is(err, server.ErrBadRequest) {
+			t.Errorf("%s: err = %v, want ErrBadRequest", target, err)
+		}
+	}
+}
+
+// The bugs a query string used to cause: routing and handlers saw "?..."
+// as part of the path.
+func TestHandleConn_QueryStringDoesNotBreakRoutes(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("hi"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	routes := map[string]server.Handler{
+		"/":      server.RootHandler{},
+		"/echo":  server.EchoHandler{},
+		"/files": server.FileHandler{},
+	}
+	cases := []struct {
+		target string
+		status int
+		body   string
+	}{
+		{"/?lang=en", 200, "Hey This is root"}, // was 404
+		{"/echo?x=1", 200, ""},                 // was 404
+		{"/echo/hi?x=1", 200, "hi"},            // echoed "hi?x=1"
+		{"/echo/a%20b?q=a%20b", 200, "a b"},    // echoed "a b?q=a b"
+		{"/files/a.txt?v=2", 200, "hi"},        // looked for a file named "a.txt?v=2"
+		{"/echo/x?q=%zz", 400, ""},             // malformed query
+	}
+	for _, tc := range cases {
+		t.Run(tc.target, func(t *testing.T) {
+			srv, client := tcpPair(t)
+			go (&server.Server{Router: routes, Directory: dir}).HandleConn(srv)
+			fmt.Fprintf(client, "GET %s HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n", tc.target)
+			r := readResponse(t, clientReader(client))
+			if r.StatusCode != tc.status {
+				t.Fatalf("status = %d, want %d", r.StatusCode, tc.status)
+			}
+			if tc.status == 200 && r.Text != tc.body {
+				t.Fatalf("body = %q, want %q", r.Text, tc.body)
+			}
+		})
+	}
 }

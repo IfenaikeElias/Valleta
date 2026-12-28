@@ -6,3 +6,9 @@ bin/
 newfile.txt
 
 .env
+
+# TLS certificates and private keys (generated when testing)
+*.pem
+*.crt
+*.cert
+*.key

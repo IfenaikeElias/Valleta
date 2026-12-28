@@ -1,7 +1,6 @@
 package server
 
 import (
-	"fmt"
 	"net"
 	"os"
 	"strings"
@@ -27,7 +26,6 @@ func (s *Server) Route(conn net.Conn, req *HTTP_Request) {
     route_key := "/" + trimmed[:end]
 
     if handler, ok := s.Router[route_key]; ok {
-        fmt.Println("Accepted connection from", conn.RemoteAddr())
         handler.Respond(conn, req, s)
         return
     }
