@@ -49,7 +49,7 @@ func TestParseRequest_IOErrorsAreNotBadRequest(t *testing.T) {
 			}
 		})
 	}
-}
+} 
 
 func TestHandleConn_MalformedRequestGets400AndCloses(t *testing.T) {
 	addr := startServer(t)

@@ -4,9 +4,11 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"os"
 	"time"
+    "runtime/debug"
 )
 
 const CRLF = "\r\n"
@@ -51,6 +53,11 @@ func (s *Server) CloseConn() {
 func (s *Server) HandleConn(c net.Conn) {
     defer c.Close()
 
+    defer func() {
+        if v := recover(); v !=  nil {
+            log.Printf("server: %s experienced a panic: %v\n%s", c.RemoteAddr(), v, debug.Stack())
+        }
+    }()
     timeout := s.IdleTimeout
     if timeout == 0 {
         timeout = DefaultIdleTimeout
