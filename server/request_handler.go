@@ -9,7 +9,37 @@ import (
 	"strings"
 )
 
+const MaxReadableHeaderSize = 1 << 20 // 1 MB
+
 var ErrBadRequest = errors.New("bad request")
+
+// ErrHeaderTooLarge wraps ErrBadRequest, so errors.Is(err, ErrBadRequest)
+// still matches and HandleConn answers it like any other bad request.
+var ErrHeaderTooLarge = fmt.Errorf("%w: header section exceeds %d bytes", ErrBadRequest, MaxReadableHeaderSize)
+
+// readLine reads one line ending in '\n' and charges its length to budget.
+// It reads in buffer-sized chunks and gives up as soon as the budget runs
+// out, so a client cannot make us buffer a huge line before we check it
+// (br.ReadString would happily grow until it finds a '\n').
+func readLine(br *bufio.Reader, budget *int) (string, error) {
+    var line []byte
+    for {
+        chunk, err := br.ReadSlice('\n')
+        *budget -= len(chunk)
+        if *budget < 0 {
+            return "", ErrHeaderTooLarge
+        }
+        // chunk is only valid until the next read, so copy it out
+        line = append(line, chunk...)
+        if err == bufio.ErrBufferFull {
+            continue // line longer than br's buffer: keep reading
+        }
+        if err != nil {
+            return "", err
+        }
+        return string(line), nil
+    }
+}
 
 type HTTP_Request struct {
     Method      string
@@ -24,8 +54,10 @@ type HTTP_Request struct {
 func ParseRequest(br *bufio.Reader) (*HTTP_Request, error) {
     req := &HTTP_Request{HeaderMap: make(map[string]string, 16)}
 
+    // one budget for the whole header section: request line + all headers
+    headerBudget := MaxReadableHeaderSize
 
-    line, err := br.ReadString('\n')
+    line, err := readLine(br, &headerBudget)
     if err != nil {
         return nil, err
     }
@@ -42,7 +74,7 @@ func ParseRequest(br *bufio.Reader) (*HTTP_Request, error) {
 
     //  headers 
     for {
-        line, err = br.ReadString('\n')
+        line, err = readLine(br, &headerBudget)
         if err != nil {
             return nil, err
         }

@@ -73,7 +73,11 @@ func (s *Server) HandleConn(c net.Conn) {
             // client closed connection or parser error
             // TODO in order not to struggle with the other of header content sent aas arguement to SendResponse
             // we will make a header content struct.
-            if errors.Is(err, ErrBadRequest) { 
+            // check the specific error first: ErrHeaderTooLarge also matches ErrBadRequest
+            switch {
+            case errors.Is(err, ErrHeaderTooLarge):
+                s.SendResponse(c, HTTP_Response{Status: "431 Request Header Fields Too Large", Body: "request headers too large", Connection: "close"})
+            case errors.Is(err, ErrBadRequest):
                 s.SendResponse(c, HTTP_Response{Status: "400 Bad Request", Body: "malformed request", Connection: "close"})
             }
             return
