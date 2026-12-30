@@ -383,44 +383,55 @@ No request failed in any run.
 
 ### Where Valleta saturates
 
+![Requests per second at each concurrency level, 100k requests per run](images/benchmark/throughput.png)
+
 Throughput (requests per second) shows where the server reaches its limit:
 
 | requests per run | peak throughput | reached at | at 1,000 users |
 |---|---|---|---|
-| 10k | ~235k req/s | 100 users | ~146k req/s |
-| 100k | ~444k req/s | 500 users | ~389k req/s |
+| 10k | ~250k req/s | 100 users | ~165k req/s |
+| 100k | ~430k req/s | 500 users | ~389k req/s |
 
 Past the peak, adding users no longer adds throughput: requests start waiting
 their turn, which is why latency climbs fastest at the right of each chart
 below.
+
+### Error rate
+
+![Error rate for every combination of requests per run and concurrent users](images/benchmark/error_rate.png)
+
+Each cell is one combination of requests per run and concurrent users, and
+shows the share of requests that failed: connection errors, timeouts or a
+non-2xx response. Every cell is **0%**, so no request failed in any run.
 
 ### 10k requests per run
 
 ![Median latency vs concurrent users, 10k requests per run](images/benchmark/median_latency_10k.png)
 
 A typical request takes about **0.06 ms** with up to 10 users, and stays under
-**1 ms** up to 250 users. At 1,000 users it rises to about **3.4 ms** as requests
+**1 ms** up to 250 users. At 1,000 users it rises to about **3.2 ms** as requests
 start queueing for CPU time.
 
 ![Tail latency vs concurrent users, 10k requests per run](images/benchmark/tail_latency_10k.png)
 
 The slowest 1% grow much faster than the median: under **1.5 ms** up to 50
-users, then about **17 ms** at 500 users and **55 ms** at 1,000. With only 10k
-requests shared by 1,000 users, each connection serves about 10 requests, so
-the burst of connections opening at the start makes up a large share of the run.
+users, then about **9 ms** at 500 users and **20 ms** at 1,000. This is the
+noisiest number in the benchmark: with only 10k requests shared by 1,000 users,
+each connection serves about 10 requests, so the burst of connections opening
+at the start can swing it noticeably from run to run.
 
 ### 100k requests per run
 
 ![Median latency vs concurrent users, 100k requests per run](images/benchmark/median_latency_100k.png)
 
 Longer runs show the server's steady state. The median stays under **1 ms** up
-to 500 users and reaches about **1.8 ms** at 1,000, half the 10k-run figure.
+to 500 users and reaches about **1.7 ms** at 1,000, about half the 10k-run figure.
 
 ![Tail latency vs concurrent users, 100k requests per run](images/benchmark/tail_latency_100k.png)
 
-Tail latency stays under **9 ms** up to 500 users and reaches about **18 ms** at
-1,000 users, a third of the 10k-run figure. Once connections are open and
-reused, the slowest requests stay much closer to the typical ones.
+Tail latency stays under **8 ms** up to 500 users and reaches about **18 ms** at
+1,000 users. With connections opened once and then reused, the slowest
+requests stay steadier than in the shorter 10k runs.
 
 ---
 
