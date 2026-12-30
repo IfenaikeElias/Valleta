@@ -12,15 +12,14 @@ scratch and depends on raw TCP sockets. It doesn't use the `net/http` library. A
 ---
 
 ## Contents
-- [Why did I work on Valleta](#why did I start this project)
+- [Why did I start this project](#why-did-i-start-this-project)
 - [Features](#features)
 - [Getting started](#getting-started)
 - [Running the bundled server](#running-the-bundled-server)
 - [Building your own app](#building-your-own-app)
   - [Example 1: Hello world](#example-1-hello-world)
   - [Example 2: A guestbook API](#example-2-a-guestbook-api)
-  - [Example 3: Public reads, logged-in posts](#example-3-public-reads-logged-in-posts)
-  - [Example 4: File storage with a login](#example-4-file-storage-with-a-login)
+  - [Example 3: Login to read messages from the Guestbook](#example-3-login-to-read-messages-from-the-guestbook)
   - [Serving over HTTPS](#serving-over-https)
 - [Library reference](#library-reference)
 - [Performance](#performance)
@@ -321,8 +320,6 @@ func main() {
 curl localhost:8080/messages                                                     # 200: reading is public
 curl -d '{"name":"x","text":"y"}' localhost:8080/messages                        # 401: posting needs a login
 curl -u alice:s3cret -d '{"name":"Alice","text":"hi"}' localhost:8080/messages   # 201
-```
-
 ```
 
 ### Serving over HTTPS
