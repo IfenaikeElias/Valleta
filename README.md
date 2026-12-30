@@ -1,21 +1,18 @@
 # Valleta
 
-Valleta is an **experimental HTTP/1.1 server library for Go**, written from
-scratch on raw TCP sockets. It doesn't use `net/http`: request parsing,
-routing, keep-alive, gzip, Basic auth and TLS are all implemented in this
-repository, using only Go's standard library.
+This project is an **experimental HTTP/1.1 server library for Go**, It is written from
+scratch and depends on raw TCP sockets. It doesn't use the `net/http` library. All features including request parsing, routing to handlers, keep-alive connnection, gzip compression, Basic auth and TLS are all implemented using the Go standard libary in this repository.
 
-> **Experimental.** Valleta is a working, tested server, but its API may still
-> change and it hasn't been hardened for production traffic. For production
-> services, use Go's `net/http`.
+> Valleta currently works and it is a tested server, but its API may still
+> change and as it is not ready for production and extreme traffic. Do not use it for production
+> services, please use Go's `net/http`.
+> Claude code was also used to search for vulnerability issues and address some fix that I didn't catch while writing this by hand! 
 
-![Valleta serving requests](images/download.gif)
 
 ---
 
 ## Contents
-
-- [What Valleta is for](#what-valleta-is-for)
+- [Why did I work on Valleta](#why did I start this project)
 - [Features](#features)
 - [Getting started](#getting-started)
 - [Running the bundled server](#running-the-bundled-server)
@@ -33,15 +30,24 @@ repository, using only Go's standard library.
 
 ---
 
+## Why did I start this project
+This project originally started as a code crafters challenge but my curiosity has made me attempt to grow the server program into a usuable library where users can define new endpoints and use the server features to write scalable APIs for their applications.
+
+You can use it to:
+
+- **Build small services**: JSON APIs, file storage, internal tools, with a small API.
+- **Experiment with HTTP itself**: study how parsing, routing or connection
+  handling works and see the effect immediately, backed by a test suite.
+
 ## Features
 
-- **HTTP/1.1 parsing.** Request line, case-insensitive headers, `Content-Length` bodies, and query parameters (`?key=value`).
-- **Routing by path prefix.** Each route is a type that implements one method, `Respond`.
-- **Persistent connections.** HTTP/1.1 keep-alive by default, `Connection: close` honoured, and idle connections closed after 5 seconds.
-- **Gzip compression.** Used when the client sends `Accept-Encoding: gzip`.
-- **Basic authentication.** A wrapper that protects any route, with your own credential check (for example, a database lookup).
-- **HTTPS.** TLS 1.2+ with Go's `crypto/tls`.
-- **Built-in routes.** `/` (root), `/echo/<text>`, and `/files/<name>` for uploading and downloading files from a directory.
+- **HTTP/1.1 parsing.** Valleta's parser handles request line, case-insensitive headers, body, and query parameters (`?key=value`).
+- **Routing by path prefix.** Each route is a type that implements one method, `Respond`. A user can add a custom route to an endpoint by following the examples below, the new endpoint has to follow an interface which is also shown in examples section.
+- **Persistent connections.** Valleta uses HTTP/1.1 keep-alive by default, but it also supports `Connection: close` honoured, and idle connections closed after 5 seconds.
+- **Gzip compression.** Valleta usses this when the client sends `Accept-Encoding: gzip`.
+- **Basic authentication.** This is implemented as a wrapper that protects any route, with your own credential check (for example, a database lookup).
+- **HTTPS.** TLS 1.2+ with Go's `crypto/tls`. To start a server using an encrypted connection  you can also find an example in the exam0ple section.
+- **Built-in routes** includes `/` (root), `/echo/<text>`, and `/files/<name>` for uploading and downloading files from a directory.
 - **Protection against bad clients:**
   - malformed requests get `400 Bad Request`
   - headers are capped at 1 MB (`431 Request Header Fields Too Large`)
@@ -99,7 +105,7 @@ make test         # runs the test suite
 | `--tls-cert`, `--tls-key` | *(none)* | serve HTTPS with this certificate and key (both needed) |
 
 `/files` is protected with Basic auth. Set the login in `.env` (copy
-`.env.example`), or as environment variables:
+`.env.example`), or as environment variables to test that endpoint.:
 
 ```sh
 VALLETA_USER=admin
@@ -123,7 +129,7 @@ curl -H "Accept-Encoding: gzip" --compressed http://localhost:8080/echo/zipped  
 
 ## Building your own app
 
-A Valleta app has three pieces:
+A Valleta app has 3 pieces:
 
 1. **Handlers.** Any type with a `Respond(conn, req, s)` method. It reads the
    request (`req.Method`, `req.URLPath`, `req.Params`, `req.HeaderMap`,
@@ -131,6 +137,7 @@ A Valleta app has three pieces:
 2. **A route table** mapping a path to a handler. A route matches its path and
    everything below it: `"/messages"` handles `/messages`, `/messages/7` and `/messages?page=2`.
 3. **A `server.Server`** that you start with `Start` (HTTP) or `StartTLS` (HTTPS).
+
 
 Every example below is a complete `main.go`. Run it with `go run .` and try it
 with the `curl` commands underneath.
@@ -151,6 +158,7 @@ type HelloHandler struct{}
 func (HelloHandler) Respond(conn net.Conn, req *server.HTTP_Request, s *server.Server) {
 	name := req.Params.Get("name") // /hello?name=Ada
 	if name == "" {
+		// fall back if name parameter was noit set in the request url.
 		name = "world"
 	}
 	s.SendResponse(conn, server.HTTP_Response{
@@ -163,10 +171,13 @@ func (HelloHandler) Respond(conn net.Conn, req *server.HTTP_Request, s *server.S
 
 func main() {
 	srv := server.Server{
+		// Add your custom endpoint you defined above
 		Router: map[string]server.Handler{
 			"/hello": HelloHandler{},
 		},
 	}
+	// Start the server on port 8080, Note this starts the server without TLS encryption to use HTTPS
+	// user StartTLS(<port>)
 	srv.Start(":8080")
 }
 ```
@@ -178,7 +189,7 @@ curl "localhost:8080/hello?name=Ada"   # hello, Ada
 
 ### Example 2: A guestbook API
 
-A small JSON API kept in memory: `GET /messages` lists the messages and
+A small JSON API, `GET /messages` lists the messages kept in memory and
 `POST /messages` adds one.
 
 ```go
@@ -260,7 +271,7 @@ curl -d '{"name":""}' localhost:8080/messages                           # 400 mi
 To keep messages after a restart, store them in a database instead of the
 slice. The handler code stays the same.
 
-### Example 3: Public reads, logged-in posts
+### Example 3: Login to read messages from the Guestbook
 
 Handlers can wrap other handlers. Here a small wrapper lets anyone read the
 guestbook, but sends `POST` through `BasicAuthHandler` first. The login check is
@@ -312,48 +323,11 @@ curl -d '{"name":"x","text":"y"}' localhost:8080/messages                       
 curl -u alice:s3cret -d '{"name":"Alice","text":"hi"}' localhost:8080/messages   # 201
 ```
 
-### Example 4: File storage with a login
-
-The built-in `FileHandler` uploads (`POST`) and downloads (`GET`) files in
-`Server.Directory`. Put `BasicAuthHandler` in front of it and you have private
-file storage:
-
-```go
-package main
-
-import (
-	"crypto/subtle"
-
-	"github.com/IfenaikeElias/Valleta/server"
-)
-
-func main() {
-	srv := server.Server{
-		Directory: "./uploads", // where FileHandler reads and writes
-		Router: map[string]server.Handler{
-			"/files": server.BasicAuthHandler{
-				Next: server.FileHandler{},
-				Validator: func(user, pass string) bool {
-					u := subtle.ConstantTimeCompare([]byte(user), []byte("admin"))
-					p := subtle.ConstantTimeCompare([]byte(pass), []byte("change-me"))
-					return u&p == 1
-				},
-			},
-		},
-	}
-	srv.Start(":8080")
-}
-```
-
-```sh
-curl -u admin:change-me --data-binary "hi there" localhost:8080/files/note.txt   # 201 upload
-curl -u admin:change-me localhost:8080/files/note.txt                            # 200 hi there
-curl localhost:8080/files/note.txt                                               # 401
 ```
 
 ### Serving over HTTPS
 
-Any of the examples can serve HTTPS: replace `Start` with `StartTLS` and give
+Any of the examples can serve HTTPS by replacing `Start` with `StartTLS` and give
 it a certificate and private key in PEM format.
 
 ```go
@@ -372,7 +346,7 @@ curl --cacert cert.pem https://localhost:8443/messages
 
 `*.pem`, `*.crt` and `*.key` files are gitignored, so test certificates aren't
 committed by accident. **Use HTTPS whenever Basic auth is exposed beyond your
-own machine:** without it, passwords travel across the network readable by
+own machine** as without it, passwords travel across the network and can be reada by
 anyone in between.
 
 ---
